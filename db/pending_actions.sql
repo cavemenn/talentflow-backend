@@ -21,3 +21,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS talentflow_pending_actions_one_open_per_target
   WHERE status = 'pending';
 
 ALTER TABLE talentflow_pending_actions ENABLE ROW LEVEL SECURITY;
+
+WITH new_job AS (
+  INSERT INTO talentflow_jobs (title, description, required_skills, min_years)
+  VALUES (
+    'Manual Approval Test Engineer',
+    'Temporary job for testing the recruiter approval flow.',
+    ARRAY['testing', 'communication'],
+    1
+  )
+  RETURNING id
+),
+new_candidate AS (
+  INSERT INTO talentflow_candidates (
+    name, email, skills, years_experience, qualifications, experience, cv_text
+  )
+  VALUES (
+    'Approval Test Candidate',
+    'approval-test@example.com',
+    ARRAY['testing', 'communication'],
+    2,
+    'Test qualification',
+    'Two years of testing experience',
+    'Test CV for the approval flow.'
+  )
+  RETURNING id
+)
+INSERT INTO talentflow_applications (candidate_id, job_id)
+SELECT new_candidate.id, new_job.id
+FROM new_candidate CROSS JOIN new_job
+RETURNING id AS application_id, candidate_id, job_id, status;

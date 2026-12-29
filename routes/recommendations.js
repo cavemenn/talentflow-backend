@@ -16,4 +16,4 @@ module.exports = createCrudRouter("talentflow_recommendations", {
     throw new Error("skill_match_score must be an integer from 0 to 100.");
   }
   validateTextFields(data, ["relevant_experience", "recommendation_reason", "customized_outreach_message"], true);
-}, ["outreach_approved", "status"]);
+}, ["outreach_approved", "status"], { resetOutreachApprovalOnUpdate: true });

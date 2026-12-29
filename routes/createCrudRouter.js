@@ -1,7 +1,7 @@
 const express = require("express");
 const { pool } = require("../db/supabase");
 
-function createCrudRouter(table, fields, validate, blockedFields = []) {
+function createCrudRouter(table, fields, validate, blockedFields = [], options = {}) {
   const router = express.Router();
   const allowedFields = Object.keys(fields);
 
@@ -12,7 +12,9 @@ function createCrudRouter(table, fields, validate, blockedFields = []) {
       }
       for (const field of blockedFields) {
         if (Object.prototype.hasOwnProperty.call(body, field)) {
-          throw new Error(`${field} can only be changed through its approval route.`);
+          const error = new Error(`${field} can only be changed through recruiter approval.`);
+          error.status = 403;
+          throw error;
         }
       }
       const data = {};
@@ -23,7 +25,7 @@ function createCrudRouter(table, fields, validate, blockedFields = []) {
       validate(data, isUpdate);
       return data;
     } catch (error) {
-      error.status = 400;
+      if (!error.status) error.status = 400;
       throw error;
     }
   }
@@ -68,6 +70,7 @@ function createCrudRouter(table, fields, validate, blockedFields = []) {
       const data = readInput(req.body, true);
       const columns = Object.keys(data);
       const assignments = columns.map((column, index) => `${column} = $${index + 1}`);
+      if (options.resetOutreachApprovalOnUpdate) assignments.push("outreach_approved = FALSE");
       const values = columns.map((column) => data[column]);
       values.push(req.params.id);
       const result = await pool.query(

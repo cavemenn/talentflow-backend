@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "nodemon index.js",
     "test:tools": "node test-tools.js",
+    "test:approval": "node test-approval.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",

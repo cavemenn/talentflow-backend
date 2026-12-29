@@ -125,6 +125,96 @@ async function get_past_recommendations(candidate_id, job_id) {
   return result.rows;
 }
 
+async function propose_status_change(application_id, status) {
+  validId(application_id, "application_id");
+  if (!["rejected", "selected_for_interview"].includes(status)) {
+    throw new Error("status must be rejected or selected_for_interview.");
+  }
+  const application = await pool.query(
+    "SELECT id, status FROM talentflow_applications WHERE id = $1",
+    [application_id],
+  );
+  if (application.rowCount === 0) throw new Error("Application not found.");
+  if (application.rows[0].status === status) {
+    throw new Error("The application already has that status.");
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO talentflow_pending_actions (action_type, target_id, requested_status)
+       VALUES ('application_status_change', $1, $2) RETURNING *`,
+      [application_id, status],
+    );
+    return {
+      proposed: true,
+      action_id: result.rows[0].id,
+      message: "Proposed, waiting for approval.",
+    };
+  } catch (error) {
+    if (error.code === "23505") {
+      const pending = await pool.query(
+        `SELECT * FROM talentflow_pending_actions
+         WHERE action_type = 'application_status_change' AND target_id = $1 AND status = 'pending'`,
+        [application_id],
+      );
+      if (pending.rowCount > 0) {
+        if (pending.rows[0].requested_status !== status) {
+          throw new Error(`There is already a pending request for status ${pending.rows[0].requested_status}.`);
+        }
+        return {
+          proposed: true,
+          already_pending: true,
+          action_id: pending.rows[0].id,
+          message: "Proposed, waiting for approval.",
+        };
+      }
+    }
+    throw error;
+  }
+}
+
+async function propose_outreach_approval(recommendation_id) {
+  validId(recommendation_id, "recommendation_id");
+  const recommendation = await pool.query(
+    "SELECT id, outreach_approved FROM talentflow_recommendations WHERE id = $1",
+    [recommendation_id],
+  );
+  if (recommendation.rowCount === 0) throw new Error("Recommendation not found.");
+  if (recommendation.rows[0].outreach_approved) {
+    throw new Error("Outreach is already approved.");
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO talentflow_pending_actions (action_type, target_id)
+       VALUES ('outreach_approval', $1) RETURNING *`,
+      [recommendation_id],
+    );
+    return {
+      proposed: true,
+      action_id: result.rows[0].id,
+      message: "Proposed, waiting for approval. Approval does not send the message.",
+    };
+  } catch (error) {
+    if (error.code === "23505") {
+      const pending = await pool.query(
+        `SELECT * FROM talentflow_pending_actions
+         WHERE action_type = 'outreach_approval' AND target_id = $1 AND status = 'pending'`,
+        [recommendation_id],
+      );
+      if (pending.rowCount > 0) {
+        return {
+          proposed: true,
+          already_pending: true,
+          action_id: pending.rows[0].id,
+          message: "Proposed, waiting for approval. Approval does not send the message.",
+        };
+      }
+    }
+    throw error;
+  }
+}
+
 async function save_recommendation(candidate_id, job_id, evaluation) {
   validId(candidate_id, "candidate_id");
   validId(job_id, "job_id");
@@ -172,6 +262,8 @@ module.exports = {
   get_job_requirements,
   search_candidates,
   get_past_recommendations,
+  propose_status_change,
+  propose_outreach_approval,
   save_recommendation,
   scoreSkills,
 };

@@ -11,7 +11,10 @@ recommendations, and conversation messages in Supabase PostgreSQL.
    `GROQ_MODEL=openai/gpt-oss-120b`. Keep `.env` private.
 3. Run `db/schema.sql` in the Supabase SQL editor. It only creates the
    `talentflow_` tables and enables Row Level Security on them.
-4. Start the backend with `npm run dev`.
+4. Run `db/pending_actions.sql` in the Supabase SQL editor when you are ready
+   to add recruiter approvals. This script only creates
+   `talentflow_pending_actions` and enables Row Level Security on it.
+5. Start the backend with `npm run dev`.
 
 ## API routes
 
@@ -23,10 +26,13 @@ routes under its API path:
 - `/api/applications`
 - `/api/recommendations`
 - `/api/conversations`
+- `/approvals`
 
-Application `status` and recommendation `outreach_approved` use their database
-defaults in normal create requests and cannot be changed by normal create or
-update requests. A separate approval route can be added in a later step.
+Application `status` and recommendation `outreach_approved` cannot be changed
+by normal CRUD requests. Proposals appear in `GET /approvals`. A recruiter can
+approve or decline an action once with `POST /approvals/:id/approve` or
+`POST /approvals/:id/decline`. Approving outreach marks the draft approved; it
+does not send it. Editing a recommendation resets its approval flag.
 
 ## Files
 
@@ -37,13 +43,16 @@ update requests. A separate approval route can be added in a later step.
 - `routes/jobs.js`, `routes/candidates.js`, `routes/applications.js`,
   `routes/recommendations.js`, and `routes/conversations.js` configure CRUD
   routes for each table.
+- `routes/approvals.js` lists and decides pending recruiter actions.
+- `db/pending_actions.sql` is the additive SQL for the approval queue. Run it
+  yourself in Supabase after reviewing it.
 - `.env.example` shows which environment variables to configure.
 - `.gitignore` keeps local secrets and dependencies out of version control.
 
 ## Agent tools (manual integration check)
 
 - `agent/handlers.js` contains the five plain JavaScript functions that query
-  jobs, candidates, and recommendations.
+  jobs, candidates, recommendations, and create approval proposals.
 - `agent/tools.js` defines tool arguments with Zod, converts those schemas to
   Groq JSON parameters, and exports `executeTool(name, args)` for validation
   and execution.
@@ -95,3 +104,11 @@ calculates the matched skills, missing skills, and score itself. Saving takes
 only candidate and job IDs and uses that validated conversation evaluation.
 CV text is labeled as untrusted information in tool results and in the system
 prompt.
+
+## Approval bypass checks
+
+After running `db/pending_actions.sql`, set `TEST_APPLICATION_ID` and
+`TEST_RECOMMENDATION_ID` in `.env` to existing records and start the server.
+Run `npm run test:approval`. The script tries protected CRUD and agent calls,
+expects them to be blocked, and checks that the application and recommendation
+remain unchanged. It does not create pending actions or modify database rows.

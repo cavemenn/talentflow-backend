@@ -23,6 +23,15 @@ const argumentSchemas = {
     job_id: positiveId.optional(),
   }).strict(),
 
+  propose_status_change: z.object({
+    application_id: positiveId.describe("Application database ID."),
+    status: z.enum(["rejected", "selected_for_interview"]),
+  }).strict(),
+
+  propose_outreach_approval: z.object({
+    recommendation_id: positiveId.describe("Recommendation database ID."),
+  }).strict(),
+
   start_evaluation: z.object({
     candidate_id: positiveId,
     job_id: positiveId,
@@ -51,6 +60,8 @@ const descriptions = {
   get_job_requirements: "Read a job's title, description, required skills, and minimum experience.",
   search_candidates: "Search candidates by a job title, required skills, and/or minimum years of experience. At least one argument is required. A job title uses that job's stored requirements.",
   get_past_recommendations: "Find prior recommendations for a candidate, a job, or both.",
+  propose_status_change: "Create a pending recruiter-approval request for an application status change. This does not change the application.",
+  propose_outreach_approval: "Create a pending recruiter-approval request for a drafted outreach message. This does not approve or send it.",
   start_evaluation: "Evaluate a candidate against a job after both records have been read in this conversation.",
   save_recommendation: "Save the validated evaluation already stored in this conversation for a candidate and job. Existing pairs are returned without creating a duplicate.",
 };
@@ -95,6 +106,12 @@ async function executeTool(name, args, context = {}) {
         parsedArgs.job_id,
         context.evaluation,
       );
+    }
+    if (name === "propose_status_change") {
+      return await handlers.propose_status_change(parsedArgs.application_id, parsedArgs.status);
+    }
+    if (name === "propose_outreach_approval") {
+      return await handlers.propose_outreach_approval(parsedArgs.recommendation_id);
     }
     if (name === "search_candidates") {
       return await handlers.search_candidates(

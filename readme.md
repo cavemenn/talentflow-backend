@@ -44,8 +44,9 @@ update requests. A separate approval route can be added in a later step.
 
 - `agent/handlers.js` contains the five plain JavaScript functions that query
   jobs, candidates, and recommendations.
-- `agent/tools.js` describes the tools in Groq function-calling format and
-  exports `executeTool(name, args)` for validated, safe execution.
+- `agent/tools.js` defines tool arguments with Zod, converts those schemas to
+  Groq JSON parameters, and exports `executeTool(name, args)` for validation
+  and execution.
 - `test-tools.js` checks each tool, invalid arguments, a missing candidate,
   evaluation context requirements, and saving one recommendation twice. Its
   save check supplies a local evaluation fixture through the execution
@@ -80,7 +81,8 @@ The agent stores messages, tool calls, and tool results in
   skill.
 - `agent/skills/evaluate_candidate.md` gives the agent its evaluation workflow.
 - `agent/groq.js` calls Groq with a 30-second timeout on each request.
-- `agent/schema.js` validates incoming chat requests and evaluation results.
+- `agent/schema.js` defines Zod schemas for incoming chat requests and
+  evaluation results, and generates the strict evaluation JSON schema.
 - `agent/state.js` reads and saves conversation history and finds records and
   evaluations already loaded in that history.
 - `agent/agentLoop.js` performs one-tool turns, evaluation, and the final reply.

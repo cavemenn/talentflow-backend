@@ -1,4 +1,5 @@
 const { pool } = require("../db/supabase");
+const { evaluationSchema } = require("./schema");
 
 function validId(value, name) {
   if (!Number.isSafeInteger(value) || value < 1) {
@@ -127,16 +128,13 @@ async function get_past_recommendations(candidate_id, job_id) {
 async function save_recommendation(candidate_id, job_id, evaluation) {
   validId(candidate_id, "candidate_id");
   validId(job_id, "job_id");
-  if (!evaluation || evaluation.candidate_id !== candidate_id || evaluation.job_id !== job_id) {
+  const parsedEvaluation = evaluationSchema.safeParse(evaluation);
+  if (!parsedEvaluation.success) {
     throw new Error("Run and validate an evaluation for this candidate and job first.");
   }
-  validateStringArray(evaluation.matched_skills, "matched_skills");
-  validateStringArray(evaluation.missing_skills, "missing_skills");
-  if (!Number.isInteger(evaluation.skill_match_score) || evaluation.skill_match_score < 0 || evaluation.skill_match_score > 100) {
-    throw new Error("The stored evaluation has an invalid skill_match_score.");
-  }
-  for (const name of ["relevant_experience", "recommendation_reason", "customized_outreach_message"]) {
-    if (typeof evaluation[name] !== "string") throw new Error(`The stored evaluation has an invalid ${name}.`);
+  const validEvaluation = parsedEvaluation.data;
+  if (validEvaluation.candidate_id !== candidate_id || validEvaluation.job_id !== job_id) {
+    throw new Error("Run and validate an evaluation for this candidate and job first.");
   }
 
   const existing = await pool.query(
@@ -151,9 +149,9 @@ async function save_recommendation(candidate_id, job_id, evaluation) {
        (candidate_id, job_id, matched_skills, missing_skills, skill_match_score,
         relevant_experience, recommendation_reason, customized_outreach_message)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [candidate_id, job_id, evaluation.matched_skills, evaluation.missing_skills,
-        evaluation.skill_match_score, evaluation.relevant_experience,
-        evaluation.recommendation_reason, evaluation.customized_outreach_message],
+      [candidate_id, job_id, validEvaluation.matched_skills, validEvaluation.missing_skills,
+        validEvaluation.skill_match_score, validEvaluation.relevant_experience,
+        validEvaluation.recommendation_reason, validEvaluation.customized_outreach_message],
     );
     return { already_exists: false, recommendation: result.rows[0] };
   } catch (error) {

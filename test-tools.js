@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const { executeTool } = require("./agent/tools");
+const { scoreSkills } = require("./agent/handlers");
 const { pool } = require("./db/supabase");
 
 function readId(variableName) {
@@ -60,25 +61,24 @@ async function main() {
   }
   console.log("PASS get_past_recommendations");
 
-  const candidateSkillSet = new Set(profile.skills.map((skill) => skill.toLowerCase()));
-  const matchedSkills = job.required_skills.filter((skill) => candidateSkillSet.has(skill.toLowerCase()));
-  const missingSkills = job.required_skills.filter((skill) => !candidateSkillSet.has(skill.toLowerCase()));
-  const score = job.required_skills.length === 0
-    ? 0
-    : Math.round((matchedSkills.length / job.required_skills.length) * 100);
-  const recommendationArgs = {
+  const evaluation = {
     candidate_id: candidateId,
     job_id: jobId,
-    matched_skills: matchedSkills,
-    missing_skills: missingSkills,
-    skill_match_score: score,
+    ...scoreSkills(profile.skills, job.required_skills),
     relevant_experience: profile.experience,
     recommendation_reason: "Created by the TalentFlow tool integration check.",
     customized_outreach_message: "Test only: please ignore this message.",
   };
+  const saveArgs = { candidate_id: candidateId, job_id: jobId };
+  const evaluationBlocked = await executeTool("start_evaluation", saveArgs);
+  if (!evaluationBlocked.error) throw new Error("start_evaluation should only run in an active conversation.");
+  console.log("PASS start_evaluation requires an active conversation");
+  const evaluationRequired = await executeTool("save_recommendation", saveArgs);
+  if (!evaluationRequired.error) throw new Error("save_recommendation should require a conversation evaluation.");
+  console.log("PASS save_recommendation requires an evaluation in context");
 
   const firstSave = expectNoError(
-    await executeTool("save_recommendation", recommendationArgs),
+    await executeTool("save_recommendation", saveArgs, { evaluation }),
     "first save_recommendation call",
   );
   if (firstSave.already_exists) {
@@ -86,7 +86,7 @@ async function main() {
   }
 
   const secondSave = expectNoError(
-    await executeTool("save_recommendation", recommendationArgs),
+    await executeTool("save_recommendation", saveArgs, { evaluation }),
     "second save_recommendation call",
   );
   if (!secondSave.already_exists) throw new Error("Second save did not report the existing recommendation.");

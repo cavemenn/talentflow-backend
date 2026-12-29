@@ -10,12 +10,14 @@ const candidatesRouter = require("./routes/candidates");
 const applicationsRouter = require("./routes/applications");
 const recommendationsRouter = require("./routes/recommendations");
 const conversationsRouter = require("./routes/conversations");
+const chatRouter = require("./routes/chat");
 
 app.use("/api/jobs", jobsRouter);
 app.use("/api/candidates", candidatesRouter);
 app.use("/api/applications", applicationsRouter);
 app.use("/api/recommendations", recommendationsRouter);
 app.use("/api/conversations", conversationsRouter);
+app.use("/chat", chatRouter);
 
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));

@@ -7,7 +7,8 @@ recommendations, and conversation messages in Supabase PostgreSQL.
 
 1. Run `npm install`.
 2. Copy `.env.example` to `.env` and put your Supabase PostgreSQL connection
-   string in `DATABASE_URL`. Keep `.env` private.
+   string in `DATABASE_URL`, your Groq key in `GROQ_API_KEY`, and use
+   `GROQ_MODEL=openai/gpt-oss-120b`. Keep `.env` private.
 3. Run `db/schema.sql` in the Supabase SQL editor. It only creates the
    `talentflow_` tables and enables Row Level Security on them.
 4. Start the backend with `npm run dev`.
@@ -46,7 +47,9 @@ update requests. A separate approval route can be added in a later step.
 - `agent/tools.js` describes the tools in Groq function-calling format and
   exports `executeTool(name, args)` for validated, safe execution.
 - `test-tools.js` checks each tool, invalid arguments, a missing candidate,
-  and saving one recommendation twice.
+  evaluation context requirements, and saving one recommendation twice. Its
+  save check supplies a local evaluation fixture through the execution
+  context; it does not call Groq.
 
 The integration check uses the real database configured in `.env`. Before
 running it, add these three IDs to `.env`:
@@ -65,3 +68,28 @@ candidate/job pair with no existing recommendation. Run `npm run test:tools`.
 The save check writes one recommendation; the second save call confirms the
 duplicate is reported and does not create another row. The script does not
 create or delete candidate or job rows.
+
+## Chat agent
+
+Send `POST /chat` with a JSON body containing only `message` and an optional
+`conversationId`. The first request creates a conversation and returns its ID.
+The agent stores messages, tool calls, and tool results in
+`talentflow_conversations`.
+
+- `agent/instructions.js` builds the system prompt and includes the evaluation
+  skill.
+- `agent/skills/evaluate_candidate.md` gives the agent its evaluation workflow.
+- `agent/groq.js` calls Groq with a 30-second timeout on each request.
+- `agent/schema.js` validates incoming chat requests and evaluation results.
+- `agent/state.js` reads and saves conversation history and finds records and
+  evaluations already loaded in that history.
+- `agent/agentLoop.js` performs one-tool turns, evaluation, and the final reply.
+- `routes/chat.js` validates and serves `POST /chat`.
+
+The agent can only start an evaluation after it has successfully read the
+requested candidate profile and job requirements in that same conversation.
+Evaluation uses Groq strict JSON output, then the backend checks the IDs and
+calculates the matched skills, missing skills, and score itself. Saving takes
+only candidate and job IDs and uses that validated conversation evaluation.
+CV text is labeled as untrusted information in tool results and in the system
+prompt.

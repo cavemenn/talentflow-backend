@@ -8,7 +8,8 @@ recommendations, and conversation messages in Supabase PostgreSQL.
 1. Run `npm install`.
 2. Copy `.env.example` to `.env` and put your Supabase PostgreSQL connection
    string in `DATABASE_URL`, your Groq key in `GROQ_API_KEY`, and use
-   `GROQ_MODEL=openai/gpt-oss-120b`. Keep `.env` private.
+   `GROQ_MODEL=openai/gpt-oss-120b` and `FRONTEND_URL=http://localhost:5173`.
+   Keep `.env` private.
 3. Run `db/schema.sql` in the Supabase SQL editor. It only creates the
    `talentflow_` tables and enables Row Level Security on them.
 4. Run `db/pending_actions.sql` in the Supabase SQL editor when you are ready

@@ -1,0 +1,416 @@
+# TalentFlow Backend API
+
+Base URL for local development: `http://localhost:3000`
+
+All JSON requests should use `Content-Type: application/json`. PostgreSQL
+`BIGINT` IDs are returned as strings by `pg`; numeric ID fields in request
+bodies must be JSON numbers, for example `"candidate_id": 12` in a response
+becomes `"candidate_id": 12` (without quotes) in a request.
+
+## Root
+
+### `GET /`
+
+Request JSON: none. Success `200` sends the existing `index.html` file (currently
+the plain text `Express starter`). If the file cannot be read, Express returns
+its server error response.
+
+## Common CRUD behavior
+
+The jobs, candidates, applications, recommendations, and conversations routes
+below share these responses:
+
+- Collection `GET`: `200` with an array of rows. Example: `[]`.
+- Item `GET`: `200` with one row.
+- `POST`: `201` with the inserted row.
+- `PUT`: `200` with the updated row.
+- `DELETE`: `204` with no response body.
+- Invalid IDs or invalid input: `400` with `{ "error": "..." }`.
+- Missing item: `404` with `{ "error": "Record not found." }`.
+- Database error: `500` with `{ "error": "A database error occurred." }`.
+- A referenced candidate or job that does not exist: `400` with
+  `{ "error": "A referenced candidate or job does not exist." }`.
+- A duplicate recommendation for the same candidate and job: `409` with
+  `{ "error": "A record with those values already exists." }`.
+- Attempts to set a protected `status` or `outreach_approved` field: `403`
+  with a message that it can only be changed through recruiter approval.
+
+Unknown, non-protected body fields are ignored. A create or update body with
+no recognized allowed fields returns `400`.
+
+## Jobs
+
+### `GET /api/jobs`
+
+Request JSON: none.
+
+Success `200` example:
+
+```json
+[
+  {
+    "id": "12",
+    "title": "Software Engineer",
+    "description": "Build backend services.",
+    "required_skills": ["Node.js", "SQL"],
+    "min_years": 2,
+    "created_at": "2026-01-01T10:00:00.000Z"
+  }
+]
+```
+
+Errors: common CRUD errors (database errors apply).
+
+### `GET /api/jobs/:id`
+
+Request JSON: none. Example path: `/api/jobs/12`.
+
+Success `200`: one job row as shown above. Errors: invalid ID `400`, missing
+job `404`, or database error `500`.
+
+### `POST /api/jobs`
+
+Request JSON:
+
+```json
+{
+  "title": "Software Engineer",
+  "description": "Build backend services.",
+  "required_skills": ["Node.js", "SQL"],
+  "min_years": 2
+}
+```
+
+Success `201`: the created job row, including generated `id` and `created_at`.
+Errors: missing/invalid title or description, wrong field types, or negative
+`min_years` return `400`; database error returns `500`.
+
+### `PUT /api/jobs/:id`
+
+Request JSON (any non-empty subset of job fields):
+
+```json
+{ "min_years": 3 }
+```
+
+Success `200`: the updated job row. Errors: invalid ID/input `400`, missing job
+`404`, or database error `500`.
+
+### `DELETE /api/jobs/:id`
+
+Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+job `404`, or database error `500`.
+
+## Candidates
+
+### `GET /api/candidates`
+
+Request JSON: none. Success `200` with an array of candidate rows. Example:
+
+```json
+[
+  {
+    "id": "21",
+    "name": "Taylor Candidate",
+    "email": "taylor@example.com",
+    "skills": ["Node.js", "SQL"],
+    "years_experience": 3,
+    "qualifications": "BSc Computer Science",
+    "experience": "Backend development experience.",
+    "cv_text": "Candidate CV text.",
+    "created_at": "2026-01-01T10:00:00.000Z"
+  }
+]
+```
+
+Errors: database error `500`.
+
+### `GET /api/candidates/:id`
+
+Request JSON: none. Example path: `/api/candidates/21`. Success `200`: one
+candidate row as shown above. Errors: invalid ID `400`, missing candidate `404`,
+or database error `500`.
+
+### `POST /api/candidates`
+
+Request JSON (name and email are required; other fields have defaults):
+
+```json
+{
+  "name": "Taylor Candidate",
+  "email": "taylor@example.com",
+  "skills": ["Node.js", "SQL"],
+  "years_experience": 3,
+  "qualifications": "BSc Computer Science",
+  "experience": "Backend development experience.",
+  "cv_text": "Candidate CV text."
+}
+```
+
+Success `201`: the created candidate row. Errors: missing/invalid name or
+email, invalid email format, incorrect array/text types, or negative years
+return `400`; database error returns `500`.
+
+### `PUT /api/candidates/:id`
+
+Request JSON (any non-empty subset of candidate fields):
+
+```json
+{ "skills": ["Node.js", "PostgreSQL"] }
+```
+
+Success `200`: the updated candidate row. Errors: invalid ID/input `400`,
+missing candidate `404`, or database error `500`.
+
+### `DELETE /api/candidates/:id`
+
+Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+candidate `404`, or database error `500`.
+
+## Applications
+
+### `GET /api/applications`
+
+Request JSON: none. Success `200` with an array of application rows. Example:
+
+```json
+[
+  {
+    "id": "31",
+    "candidate_id": "21",
+    "job_id": "12",
+    "status": "pending",
+    "created_at": "2026-01-01T10:00:00.000Z"
+  }
+]
+```
+
+Errors: database error `500`.
+
+### `GET /api/applications/:id`
+
+Request JSON: none. Example path: `/api/applications/31`. Success `200`: one
+application row. Errors: invalid ID `400`, missing application `404`, or
+database error `500`.
+
+### `POST /api/applications`
+
+Request JSON:
+
+```json
+{ "candidate_id": 21, "job_id": 12 }
+```
+
+Success `201`: the created row; `status` defaults to `pending`. Errors:
+invalid/missing IDs `400`, missing referenced candidate/job `400`, an attempted
+`status` or `outreach_approved` field `403`, or database error `500`.
+
+### `PUT /api/applications/:id`
+
+Request JSON (candidate and/or job ID):
+
+```json
+{ "job_id": 13 }
+```
+
+Success `200`: the updated application row. Errors: invalid ID/input `400`,
+missing application `404`, missing referenced candidate/job `400`, protected
+`status` or `outreach_approved` field `403`, or database error `500`.
+
+### `DELETE /api/applications/:id`
+
+Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+application `404`, or database error `500`.
+
+## Recommendations
+
+### `GET /api/recommendations`
+
+Request JSON: none. Success `200` with an array of recommendation rows.
+Example:
+
+```json
+[
+  {
+    "id": "42",
+    "candidate_id": "21",
+    "job_id": "12",
+    "matched_skills": ["Node.js"],
+    "missing_skills": ["SQL"],
+    "skill_match_score": 50,
+    "relevant_experience": "Backend development experience.",
+    "recommendation_reason": "Relevant skills and experience.",
+    "customized_outreach_message": "Hello Taylor...",
+    "outreach_approved": false,
+    "created_at": "2026-01-01T10:00:00.000Z"
+  }
+]
+```
+
+Errors: database error `500`.
+
+### `GET /api/recommendations/:id`
+
+Request JSON: none. Example path: `/api/recommendations/42`. Success `200`:
+one recommendation row as shown above. Errors: invalid ID `400`, missing
+recommendation `404`, or database error `500`.
+
+### `POST /api/recommendations`
+
+Request JSON (candidate and job IDs are required; other fields have defaults):
+
+```json
+{
+  "candidate_id": 21,
+  "job_id": 12,
+  "matched_skills": ["Node.js"],
+  "missing_skills": ["SQL"],
+  "skill_match_score": 50,
+  "relevant_experience": "Backend development experience.",
+  "recommendation_reason": "Relevant skills and experience.",
+  "customized_outreach_message": "Hello Taylor..."
+}
+```
+
+Success `201`: the created row; `outreach_approved` defaults to `false`.
+Errors: invalid IDs/input `400`, missing referenced candidate/job `400`,
+duplicate candidate/job pair `409`, attempted `outreach_approved` or `status`
+field `403`, or database error `500`.
+
+### `PUT /api/recommendations/:id`
+
+Request JSON (any non-empty subset of recommendation fields):
+
+```json
+{ "recommendation_reason": "Updated reason." }
+```
+
+Success `200`: the updated row. Any successful edit resets
+`outreach_approved` to `false`. Errors: invalid ID/input `400`, missing
+recommendation `404`, missing referenced candidate/job `400`, attempted
+`outreach_approved` or `status` field `403`, or database error `500`.
+
+### `DELETE /api/recommendations/:id`
+
+Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+recommendation `404`, or database error `500`.
+
+## Conversations
+
+### `GET /api/conversations`
+
+Request JSON: none. Success `200` with an array of rows. Example:
+
+```json
+[{ "id": "7", "messages": [], "created_at": "2026-01-01T10:00:00.000Z" }]
+```
+
+Errors: database error `500`.
+
+### `GET /api/conversations/:id`
+
+Request JSON: none. Example path: `/api/conversations/7`. Success `200`: one
+conversation row. Errors: invalid ID `400`, missing conversation `404`, or
+database error `500`.
+
+### `POST /api/conversations`
+
+Request JSON:
+
+```json
+{ "messages": [] }
+```
+
+Success `201`: the created conversation row. `messages` must be an array or
+object. Errors: invalid/missing body or message type `400`, or database error
+`500`.
+
+### `PUT /api/conversations/:id`
+
+Request JSON:
+
+```json
+{ "messages": [{ "role": "user", "content": "Hello" }] }
+```
+
+Success `200`: the updated conversation row. Errors: invalid ID/body/messages
+`400`, missing conversation `404`, or database error `500`.
+
+### `DELETE /api/conversations/:id`
+
+Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+conversation `404`, or database error `500`.
+
+## Chat
+
+### `POST /chat`
+
+Request JSON (only these properties are accepted; omit `conversationId` to
+start a new conversation):
+
+```json
+{ "conversationId": "7", "message": "Show me candidate 21." }
+```
+
+Success `200`:
+
+```json
+{ "conversationId": "7", "reply": "Here is the candidate profile...", "error": false }
+```
+
+Errors: invalid body, empty message, extra body property, or invalid
+`conversationId` `400`; unknown conversation `404`; Groq or other chat execution
+failure `502`. A failed response may include a `conversationId` if a new
+conversation was created before the failure.
+
+## Recruiter approvals
+
+These endpoints require the additive `db/pending_actions.sql` table to have
+been run in Supabase.
+
+### `GET /approvals`
+
+Request JSON: none. Success `200` with an array of actions. Each result includes
+`id`, `action_type`, `target_id`, `requested_status`, action `status`,
+`created_at`, and a `target` object containing the application or
+recommendation.
+
+Errors: database error `500`.
+
+### `POST /approvals/:id/approve`
+
+Request JSON: none. Example path: `/approvals/9/approve`.
+
+Success `200` for an application status proposal:
+
+```json
+{
+  "action": { "id": "9", "action_type": "application_status_change", "target_id": "31", "requested_status": "selected_for_interview", "status": "approved" },
+  "target": { "id": "31", "status": "selected_for_interview" },
+  "message": "Action approved."
+}
+```
+
+For outreach, the target result contains `outreach_approved: true`; approval
+does not send the message. Errors: invalid action ID `400`, missing action or
+target `404`, action already decided `409`, invalid action data `400`, or
+database error `500`.
+
+### `POST /approvals/:id/decline`
+
+Request JSON: none. Example path: `/approvals/9/decline`.
+
+Success `200`:
+
+```json
+{ "action": { "id": "9", "status": "declined" }, "message": "Action declined." }
+```
+
+Errors: invalid action ID `400`, missing action `404`, action already decided
+`409`, or database error `500`.
+
+## CORS
+
+The server allows the origin in `FRONTEND_URL`. The default is
+`http://localhost:5173`. CORS preflight `OPTIONS` requests are handled by the
+CORS middleware.

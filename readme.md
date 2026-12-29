@@ -38,3 +38,30 @@ update requests. A separate approval route can be added in a later step.
   routes for each table.
 - `.env.example` shows which environment variables to configure.
 - `.gitignore` keeps local secrets and dependencies out of version control.
+
+## Agent tools (manual integration check)
+
+- `agent/handlers.js` contains the five plain JavaScript functions that query
+  jobs, candidates, and recommendations.
+- `agent/tools.js` describes the tools in Groq function-calling format and
+  exports `executeTool(name, args)` for validated, safe execution.
+- `test-tools.js` checks each tool, invalid arguments, a missing candidate,
+  and saving one recommendation twice.
+
+The integration check uses the real database configured in `.env`. Before
+running it, add these three IDs to `.env`:
+
+```env
+TEST_CANDIDATE_ID=123
+TEST_JOB_ID=456
+TEST_MISSING_CANDIDATE_ID=999999999
+```
+
+Use IDs for one fake candidate and one fake job. The job should have a title,
+description, required skills, and minimum years; the candidate should have a
+name, email, skills, years of experience, qualifications, experience, and CV
+text. Choose a `TEST_MISSING_CANDIDATE_ID` that does not exist, and choose a
+candidate/job pair with no existing recommendation. Run `npm run test:tools`.
+The save check writes one recommendation; the second save call confirms the
+duplicate is reported and does not create another row. The script does not
+create or delete candidate or job rows.

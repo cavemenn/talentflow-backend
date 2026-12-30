@@ -14,17 +14,94 @@ router.get("/", async (req, res, next) => {
               pending.status, pending.created_at,
               CASE
                 WHEN pending.action_type = 'application_status_change' THEN to_jsonb(application)
+                WHEN pending.action_type = 'application_review' THEN to_jsonb(application)
                 WHEN pending.action_type = 'outreach_approval' THEN to_jsonb(recommendation)
               END AS target
        FROM talentflow_pending_actions AS pending
        LEFT JOIN talentflow_applications AS application
-         ON pending.action_type = 'application_status_change' AND application.id = pending.target_id
+         ON pending.action_type IN ('application_status_change', 'application_review') AND application.id = pending.target_id
        LEFT JOIN talentflow_recommendations AS recommendation
          ON pending.action_type = 'outreach_approval' AND recommendation.id = pending.target_id
        ORDER BY pending.created_at DESC, pending.id DESC`,
     );
     res.json(result.rows);
   } catch (error) { next(error); }
+});
+
+router.post("/outreach", async (req, res, next) => {
+  const recommendationId = req.body?.recommendation_id;
+  if (!Number.isInteger(recommendationId) || recommendationId < 1) {
+    return res.status(400).json({ error: "recommendation_id must be a positive integer." });
+  }
+  try {
+    const recommendation = await pool.query(
+      "SELECT id, outreach_approved FROM talentflow_recommendations WHERE id = $1",
+      [recommendationId],
+    );
+    if (!recommendation.rowCount) return res.status(404).json({ error: "Recommendation not found." });
+    if (recommendation.rows[0].outreach_approved) {
+      return res.status(409).json({ error: "Outreach is already approved." });
+    }
+    const result = await pool.query(
+      `INSERT INTO talentflow_pending_actions (action_type, target_id)
+       VALUES ('outreach_approval', $1)
+       ON CONFLICT (action_type, target_id) WHERE status = 'pending' DO NOTHING
+       RETURNING *`,
+      [recommendationId],
+    );
+    if (!result.rowCount) return res.status(409).json({ error: "An outreach approval is already pending." });
+    res.status(201).json({ action: result.rows[0], message: "Outreach approval requested." });
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/resolve", async (req, res, next) => {
+  if (!validId(req.params.id)) return res.status(400).json({ error: "id must be a positive integer." });
+  const { status } = req.body || {};
+  if (!["selected_for_interview", "rejected"].includes(status)) {
+    return res.status(400).json({ error: "status must be selected_for_interview or rejected." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const actionResult = await client.query(
+      "SELECT * FROM talentflow_pending_actions WHERE id = $1 FOR UPDATE",
+      [req.params.id],
+    );
+    const action = actionResult.rows[0];
+    if (!action) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Approval action not found." });
+    }
+    if (action.status !== "pending") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "This action has already been decided." });
+    }
+    if (action.action_type !== "application_review") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "This action is not an application review." });
+    }
+    const target = await client.query(
+      `UPDATE talentflow_applications SET status = $1
+       WHERE id = $2 AND status = 'pending' RETURNING id, status`,
+      [status, action.target_id],
+    );
+    if (!target.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "The application is no longer pending." });
+    }
+    const decided = await client.query(
+      `UPDATE talentflow_pending_actions SET status = 'approved', requested_status = $2
+       WHERE id = $1 AND status = 'pending' RETURNING *`,
+      [req.params.id, status],
+    );
+    await client.query("COMMIT");
+    res.json({ action: decided.rows[0], target: target.rows[0], message: `Application marked ${status.replaceAll("_", " ")}.` });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
 });
 
 router.post("/:id/approve", async (req, res, next) => {

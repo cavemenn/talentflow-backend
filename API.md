@@ -201,7 +201,9 @@ Request JSON:
 { "candidate_id": 21, "job_id": 12 }
 ```
 
-Success `201`: the created row; `status` defaults to `pending`. Errors:
+Success `201`: the created row; `status` defaults to `pending`. The backend
+also creates a pending application-review action in the same database
+transaction. Errors:
 invalid/missing IDs `400`, missing referenced candidate/job `400`, an attempted
 `status` or `outreach_approved` field `403`, or database error `500`.
 
@@ -422,7 +424,9 @@ been run in Supabase.
 Request JSON: none. Success `200` with an array of actions. Each result includes
 `id`, `action_type`, `target_id`, `requested_status`, action `status`,
 `created_at`, and a `target` object containing the application or
-recommendation.
+recommendation. `action_type` is `application_review`,
+`application_status_change`, or `outreach_approval`. Application review
+targets contain the application row.
 
 Errors: database error `500`.
 
@@ -457,6 +461,46 @@ Success `200`:
 
 Errors: invalid action ID `400`, missing action `404`, action already decided
 `409`, or database error `500`.
+
+### `POST /approvals/:id/resolve`
+
+Resolve an `application_review` action by choosing the application's final
+status. This route is used for manually linked applications awaiting review.
+
+Request JSON:
+
+```json
+{ "status": "selected_for_interview" }
+```
+
+`status` must be `selected_for_interview` or `rejected`. Success `200` updates
+the application and marks the review action approved. Errors: invalid action
+ID or status `400`, missing action `404`, action already decided or
+application no longer pending `409`, or database error `500`.
+
+### `POST /approvals/outreach`
+
+Create a pending outreach approval for an existing recommendation. Approval
+marks the outreach as approved; it does not send the message.
+
+Request JSON:
+
+```json
+{ "recommendation_id": 42 }
+```
+
+Success `201` returns the new pending action and a message. Errors: invalid
+recommendation ID `400`, missing recommendation `404`, already approved or
+already pending `409`, or database error `500`.
+
+## Database setup and upgrade
+
+For a new database, run `db/pending_actions.sql` in Supabase. If the original
+pending-actions script has already been run, run only
+`db/application_reviews.sql`; it updates the approval constraints and queues
+existing applications whose status is `pending` and which do not already have
+another pending action. New applications created through
+`POST /api/applications` receive a review action automatically.
 
 ## CORS
 

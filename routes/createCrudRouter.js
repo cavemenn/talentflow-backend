@@ -53,6 +53,10 @@ function createCrudRouter(table, fields, validate, blockedFields = [], options =
   router.post("/", async (req, res, next) => {
     try {
       const data = readInput(req.body, false);
+      if (options.create) {
+        const row = await options.create(data);
+        return res.status(201).json(row);
+      }
       const columns = Object.keys(data);
       const values = columns.map((column) => data[column]);
       const placeholders = values.map((_, index) => `$${index + 1}`);

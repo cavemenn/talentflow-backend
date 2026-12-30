@@ -352,16 +352,65 @@ start a new conversation):
 { "conversationId": "7", "message": "Show me candidate 21." }
 ```
 
+The first message can be sent as `{ "message": "..." }`. `conversationId`
+must be a positive integer, sent as a string or number. The chat endpoint is
+`/chat` (it is not mounted under `/api`).
+
 Success `200`:
 
 ```json
 { "conversationId": "7", "reply": "Here is the candidate profile...", "error": false }
 ```
 
-Errors: invalid body, empty message, extra body property, or invalid
-`conversationId` `400`; unknown conversation `404`; Groq or other chat execution
-failure `502`. A failed response may include a `conversationId` if a new
-conversation was created before the failure.
+Errors:
+
+- Invalid body, empty message, extra body property, or invalid
+  `conversationId`: `400` with `{ "error": "..." }`.
+- Unknown conversation: `404` with a response containing `conversationId`,
+  `reply`, and `error: true`.
+- Groq or other chat execution failure: `502`, for example:
+
+```json
+{
+  "conversationId": "7",
+  "reply": "I couldn't complete the response: Groq request failed (HTTP 400).",
+  "error": true
+}
+```
+
+A failed response may include a `conversationId` if a new conversation was
+created before the failure. The `reply` field contains the readable failure;
+`error` is a boolean flag.
+
+### Chat assistant capabilities
+
+The assistant uses internal tools to read records and perform evaluations.
+These are not separate HTTP routes. Tool results are saved in the conversation
+messages returned by `GET /api/conversations/:id`.
+
+- `list_candidates` and `list_jobs` return all current records without needing
+  IDs.
+- `find_candidates` accepts `{ "query": "name or part of a name" }`.
+- `find_jobs` accepts `{ "query": "title or part of a title" }`.
+- `evaluate_named_pair` accepts `{ "candidate_name": "...", "job_title": "..." }`.
+  It evaluates the pair only when each search has one match; otherwise its tool
+  result includes `needs_selection: true` and the matching `candidates` and
+  `jobs` arrays.
+- `evaluate_all_matches` accepts `{}` and evaluates every current candidate
+  against every current job. Its tool result includes `candidate_count`,
+  `job_count`, an `evaluations` array, and a `failures` array. This only
+  produces evaluations; it does not save recommendations.
+- `start_evaluation` still accepts numeric `candidate_id` and `job_id` after
+  those records have been loaded in the conversation.
+- `save_recommendation` still accepts numeric `candidate_id` and `job_id`. It
+  saves the validated evaluation for that exact pair from the conversation;
+  an existing candidate/job recommendation is returned without inserting a
+  duplicate.
+
+Conversation history can contain assistant tool-call messages and `tool`
+messages in addition to user and assistant text. Tool-call and tool messages
+are internal data; clients should not display them as chat text. A UI may use
+the structured tool result to render candidate, job, or evaluation cards.
 
 ## Recruiter approvals
 

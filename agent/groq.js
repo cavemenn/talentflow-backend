@@ -27,7 +27,9 @@ async function groqChat(messages, options = {}) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        throw new Error("Groq rejected the API key. Check GROQ_API_KEY in .env.");
+        const error = new Error("Groq rejected the API key. Check GROQ_API_KEY in .env.");
+        error.status = response.status;
+        throw error;
       }
       const providerMessage = data.error && typeof data.error.message === "string"
         ? data.error.message

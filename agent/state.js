@@ -71,10 +71,39 @@ function getLoadedRecord(messages, toolName, id) {
   return matching.length ? matching[matching.length - 1].result : null;
 }
 
-function getValidatedEvaluation(messages) {
-  const matching = getCompletedToolCalls(messages)
-    .filter((call) => call.name === "start_evaluation" && call.result && call.result.evaluation && !call.result.error);
-  return matching.length ? matching[matching.length - 1].result.evaluation : null;
+function getValidatedEvaluation(messages, candidateId, jobId) {
+  const evaluations = [];
+  for (const call of getCompletedToolCalls(messages)) {
+    if (call.name === "start_evaluation" && call.result && !call.result.error) {
+      evaluations.push({
+        candidate_id: call.args.candidate_id,
+        job_id: call.args.job_id,
+        evaluation: call.result,
+      });
+    }
+    if (call.name === "evaluate_named_pair" && call.result && !call.result.needs_selection && !call.result.error) {
+      evaluations.push({
+        candidate_id: call.result.candidate_id,
+        job_id: call.result.job_id,
+        evaluation: call.result,
+      });
+    }
+    if (call.name === "evaluate_all_matches" && call.result && Array.isArray(call.result.evaluations)) {
+      for (const evaluation of call.result.evaluations) {
+        evaluations.push({
+          candidate_id: evaluation.candidate_id,
+          job_id: evaluation.job_id,
+          evaluation,
+        });
+      }
+    }
+  }
+  const matching = evaluations.filter((item) =>
+    (candidateId === undefined || String(item.candidate_id) === String(candidateId)) &&
+    (jobId === undefined || String(item.job_id) === String(jobId)) &&
+    item.evaluation && !item.evaluation.error,
+  );
+  return matching.length ? matching[matching.length - 1].evaluation : null;
 }
 
 module.exports = {

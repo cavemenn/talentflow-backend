@@ -60,6 +60,46 @@ async function get_job_requirements(job_id) {
   return result.rows[0];
 }
 
+async function list_candidates() {
+  const result = await pool.query(
+    `SELECT id, name, email, skills, years_experience, qualifications, experience
+     FROM talentflow_candidates ORDER BY id`,
+  );
+  return result.rows;
+}
+
+async function find_candidates(query) {
+  if (typeof query !== "string" || query.trim() === "") {
+    throw new Error("candidate name must be a non-empty string.");
+  }
+  const result = await pool.query(
+    `SELECT id, name, email, skills, years_experience, qualifications, experience
+     FROM talentflow_candidates WHERE name ILIKE $1 ORDER BY id`,
+    [`%${query.trim()}%`],
+  );
+  return result.rows;
+}
+
+async function list_jobs() {
+  const result = await pool.query(
+    `SELECT id, title, description, required_skills, min_years
+     FROM talentflow_jobs ORDER BY id`,
+  );
+  return result.rows;
+}
+
+async function find_jobs(query) {
+  if (typeof query !== "string" || query.trim() === "") {
+    throw new Error("job title must be a non-empty string.");
+  }
+  const result = await pool.query(
+    `SELECT id, title, description, required_skills, min_years
+     FROM talentflow_jobs WHERE title ILIKE $1 ORDER BY id`,
+    [`%${query.trim()}%`],
+  );
+  return result.rows;
+}
+
 async function search_candidates(job_title, required_skills, min_years) {
   if (job_title !== undefined && (typeof job_title !== "string" || job_title.trim() === "")) {
     throw new Error("job_title must be a non-empty string.");
@@ -260,6 +300,10 @@ async function save_recommendation(candidate_id, job_id, evaluation) {
 module.exports = {
   read_candidate_profile,
   get_job_requirements,
+  list_candidates,
+  find_candidates,
+  list_jobs,
+  find_jobs,
   search_candidates,
   get_past_recommendations,
   propose_status_change,

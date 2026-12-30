@@ -29,7 +29,12 @@ async function groqChat(messages, options = {}) {
       if (response.status === 401 || response.status === 403) {
         throw new Error("Groq rejected the API key. Check GROQ_API_KEY in .env.");
       }
-      throw new Error(`Groq request failed (HTTP ${response.status}).`);
+      const providerMessage = data.error && typeof data.error.message === "string"
+        ? data.error.message
+        : "";
+      const error = new Error(`Groq request failed (HTTP ${response.status})${providerMessage ? `: ${providerMessage}` : "."}`);
+      error.status = response.status;
+      throw error;
     }
     const message = data.choices && data.choices[0] && data.choices[0].message;
     if (!message) throw new Error("Groq returned an empty response.");

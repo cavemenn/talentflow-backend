@@ -16,6 +16,7 @@ Safety and trust rules:
 - Approval of an outreach message does not send it. Never claim a message was sent.
 - Use tools for database facts. Do not invent candidate or job details.
 - Use at most one tool for each user message. If more work is needed, explain the next step to the user.
+- Answer the latest user request directly. Keep record lookups concise, ask at most one relevant follow-up question, and do not repeat a follow-up or add a general menu of unrelated actions.
 
 Evaluation guidance:
 ${evaluationSkill}`;

@@ -19,7 +19,28 @@ const evaluationSchema = z.object({
   customized_outreach_message: z.string(),
 }).strict();
 
-const { $schema, ...evaluationJsonSchema } = z.toJSONSchema(evaluationSchema);
+// Keep database IDs as plain integers in the provider schema. Zod's generated
+// schema adds JavaScript's very large safe-integer bounds, which some provider
+// validators reject even though the backend validates the IDs after parsing.
+const evaluationJsonSchema = {
+  type: "object",
+  properties: {
+    candidate_id: { type: "integer" },
+    job_id: { type: "integer" },
+    matched_skills: { type: "array", items: { type: "string" } },
+    missing_skills: { type: "array", items: { type: "string" } },
+    skill_match_score: { type: "integer", minimum: 0, maximum: 100 },
+    relevant_experience: { type: "string" },
+    recommendation_reason: { type: "string" },
+    customized_outreach_message: { type: "string" },
+  },
+  required: [
+    "candidate_id", "job_id", "matched_skills", "missing_skills",
+    "skill_match_score", "relevant_experience", "recommendation_reason",
+    "customized_outreach_message",
+  ],
+  additionalProperties: false,
+};
 
 function parseOrThrow(schema, value, fallbackMessage) {
   const result = schema.safeParse(value);

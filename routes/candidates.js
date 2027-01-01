@@ -1,5 +1,5 @@
 const {
-  createCrudRouter, validateArray, validateNonNegativeInteger, validateTextFields,
+  createCrudRouter, createDeleteHandler, validateArray, validateNonNegativeInteger, validateTextFields,
 } = require("./createCrudRouter");
 
 module.exports = createCrudRouter("talentflow_candidates", {
@@ -17,4 +17,13 @@ module.exports = createCrudRouter("talentflow_candidates", {
       throw new Error(`${field} must be a string.`);
     }
   }
+}, [], {
+  remove: createDeleteHandler("talentflow_candidates", (client, id) => client.query(
+    `DELETE FROM talentflow_pending_actions
+     WHERE (action_type IN ('application_review', 'application_status_change')
+       AND target_id IN (SELECT id FROM talentflow_applications WHERE candidate_id = $1))
+        OR (action_type = 'outreach_approval'
+       AND target_id IN (SELECT id FROM talentflow_recommendations WHERE candidate_id = $1))`,
+    [id],
+  )),
 });

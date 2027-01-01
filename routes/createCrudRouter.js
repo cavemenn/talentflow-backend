@@ -1,6 +1,29 @@
 const express = require("express");
 const { pool } = require("../db/supabase");
 
+function createDeleteHandler(table, cleanup) {
+  return async (id) => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const existing = await client.query(`SELECT id FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
+      if (existing.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      if (cleanup) await cleanup(client, id);
+      const result = await client.query(`DELETE FROM ${table} WHERE id = $1 RETURNING id`, [id]);
+      await client.query("COMMIT");
+      return result.rowCount > 0;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+}
+
 function createCrudRouter(table, fields, validate, blockedFields = [], options = {}) {
   const router = express.Router();
   const allowedFields = Object.keys(fields);
@@ -89,6 +112,11 @@ function createCrudRouter(table, fields, validate, blockedFields = [], options =
   router.delete("/:id", async (req, res, next) => {
     if (!validId(req.params.id)) return res.status(400).json({ error: "id must be a positive integer." });
     try {
+      if (options.remove) {
+        const deleted = await options.remove(req.params.id);
+        if (!deleted) return res.status(404).json({ error: "Record not found." });
+        return res.status(204).end();
+      }
       const result = await pool.query(`DELETE FROM ${table} WHERE id = $1 RETURNING id`, [req.params.id]);
       if (result.rowCount === 0) return res.status(404).json({ error: "Record not found." });
       res.status(204).end();
@@ -132,6 +160,7 @@ function validateTextFields(data, fields, isUpdate) {
 
 module.exports = {
   createCrudRouter,
+  createDeleteHandler,
   validateArray,
   validateNonNegativeInteger,
   validatePositiveInteger,

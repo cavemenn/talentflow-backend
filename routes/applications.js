@@ -1,5 +1,5 @@
 const {
-  createCrudRouter, validatePositiveInteger,
+  createCrudRouter, createDeleteHandler, validatePositiveInteger,
 } = require("./createCrudRouter");
 const { pool } = require("../db/supabase");
 
@@ -32,4 +32,10 @@ module.exports = createCrudRouter("talentflow_applications", {
       client.release();
     }
   },
+  remove: createDeleteHandler("talentflow_applications", (client, id) => client.query(
+    `DELETE FROM talentflow_pending_actions
+     WHERE action_type IN ('application_review', 'application_status_change')
+       AND target_id = $1`,
+    [id],
+  )),
 });

@@ -1,5 +1,5 @@
 const {
-  createCrudRouter, validateArray, validatePositiveInteger, validateTextFields,
+  createCrudRouter, createDeleteHandler, validateArray, validatePositiveInteger, validateTextFields,
 } = require("./createCrudRouter");
 
 module.exports = createCrudRouter("talentflow_recommendations", {
@@ -16,4 +16,10 @@ module.exports = createCrudRouter("talentflow_recommendations", {
     throw new Error("skill_match_score must be an integer from 0 to 100.");
   }
   validateTextFields(data, ["relevant_experience", "recommendation_reason", "customized_outreach_message"], true);
-}, ["outreach_approved", "status"], { resetOutreachApprovalOnUpdate: true });
+}, ["outreach_approved", "status"], {
+  resetOutreachApprovalOnUpdate: true,
+  remove: createDeleteHandler("talentflow_recommendations", (client, id) => client.query(
+    "DELETE FROM talentflow_pending_actions WHERE action_type = 'outreach_approval' AND target_id = $1",
+    [id],
+  )),
+});

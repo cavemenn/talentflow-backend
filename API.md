@@ -98,8 +98,10 @@ Success `200`: the updated job row. Errors: invalid ID/input `400`, missing job
 
 ### `DELETE /api/jobs/:id`
 
-Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
-job `404`, or database error `500`.
+Request JSON: none. Success `204`, no body. Deleting a job also deletes its
+applications and recommendations, and removes pending approval actions that
+target those records. Errors: invalid ID `400`, missing job `404`, or database
+error `500`.
 
 ## Candidates
 
@@ -164,8 +166,10 @@ missing candidate `404`, or database error `500`.
 
 ### `DELETE /api/candidates/:id`
 
-Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
-candidate `404`, or database error `500`.
+Request JSON: none. Success `204`, no body. Deleting a candidate also deletes
+their applications and recommendations, and removes pending approval actions
+that target those records. Errors: invalid ID `400`, missing candidate `404`,
+or database error `500`.
 
 ## Applications
 
@@ -221,8 +225,9 @@ missing application `404`, missing referenced candidate/job `400`, protected
 
 ### `DELETE /api/applications/:id`
 
-Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
-application `404`, or database error `500`.
+Request JSON: none. Success `204`, no body. Any pending application-review or
+status-change approval for this application is removed with it. Errors: invalid
+ID `400`, missing application `404`, or database error `500`.
 
 ## Recommendations
 
@@ -294,7 +299,8 @@ recommendation `404`, missing referenced candidate/job `400`, attempted
 
 ### `DELETE /api/recommendations/:id`
 
-Request JSON: none. Success `204`, no body. Errors: invalid ID `400`, missing
+Request JSON: none. Success `204`, no body. Pending outreach approvals for the
+recommendation are removed with it. Errors: invalid ID `400`, missing
 recommendation `404`, or database error `500`.
 
 ## Conversations

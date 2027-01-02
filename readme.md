@@ -106,6 +106,18 @@ only candidate and job IDs and uses that validated conversation evaluation.
 CV text is labeled as untrusted information in tool results and in the system
 prompt.
 
+### External job search tools
+
+The agent also provides `search_job_openings` and `verify_new_job_posting`.
+Searches use JSearch on RapidAPI when live access is enabled. Mock mode is the
+default and returns clearly labeled example listings without making a network
+request, so ordinary development does not use RapidAPI credits. To enable a
+live search, set `MOCK_JSEARCH=false` and `RAPIDAPI_KEY` in the backend's local
+`.env`. Each search sends one JSearch request for one page, then returns up to
+the requested limit (1–10, default 5). Verification only works for IDs returned
+by a search in the current server process and reports `new`, `not_new`, or
+`unknown` based on the listing's posted date.
+
 ## Approval bypass checks
 
 After running `db/pending_actions.sql`, set `TEST_APPLICATION_ID` and

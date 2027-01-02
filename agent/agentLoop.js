@@ -9,6 +9,32 @@ function historyForModel(messages) {
   return [{ role: "system", content: buildSystemPrompt() }, ...messages];
 }
 
+function historyForFinalResponse(messages) {
+  const finalMessages = [];
+  for (const message of messages) {
+    if (message.role === "assistant" && Array.isArray(message.tool_calls)) {
+      finalMessages.push({
+        role: "assistant",
+        content: message.content || "I ran the requested tool.",
+      });
+    } else if (message.role === "tool") {
+      finalMessages.push({
+        role: "assistant",
+        content: `Tool result from ${message.name}: ${message.content}`,
+      });
+    } else {
+      finalMessages.push(message);
+    }
+  }
+  return [
+    {
+      role: "system",
+      content: `${buildSystemPrompt()}\n\nFor this response, summarize the completed tool result and answer the user's request. Do not request or call any tools.`,
+    },
+    ...finalMessages,
+  ];
+}
+
 function parseToolArguments(toolCall) {
   try {
     const value = JSON.parse(toolCall.function.arguments || "{}");
@@ -221,7 +247,7 @@ async function handleMessage({ conversationId, message }) {
     let reply;
     let replyError = false;
     try {
-      const finalResponse = await groqChat(historyForModel(messages));
+      const finalResponse = await groqChat(historyForFinalResponse(messages));
       reply = finalResponse.content || "I couldn't create a text reply. Please try again.";
     } catch (error) {
       reply = clearGroqMessage(error);

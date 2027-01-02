@@ -56,6 +56,14 @@ const argumentSchemas = {
     candidate_id: positiveId,
     job_id: positiveId,
   }).strict(),
+  search_job_openings: z.object({
+    keywords: z.string().trim().min(1).describe("Job title or search keywords."),
+    location: z.string().trim().min(1).describe("Country, city, or region to search."),
+    limit: z.number().int().min(1).max(10).default(5).describe("Maximum listings to return, from 1 to 10. Defaults to 5."),
+  }).strict(),
+  verify_new_job_posting: z.object({
+    job_id: z.string().trim().min(1).describe("Job ID returned by search_job_openings."),
+  }).strict(),
 };
 
 const runtimeSchemas = {
@@ -85,6 +93,8 @@ const descriptions = {
   start_evaluation: "Evaluate a candidate against a job after both records have been read in this conversation.",
   evaluate_all_matches: "Evaluate every current candidate against every current job and return fit results grouped by candidate. This only creates evaluation results; it does not save recommendations.",
   save_recommendation: "Save the validated evaluation already stored in this conversation for a candidate and job. Existing pairs are returned without creating a duplicate.",
+  search_job_openings: "Search external job listings using required keywords and location. Returns up to 10 listings with IDs that can be passed to verify_new_job_posting.",
+  verify_new_job_posting: "Verify a job listing returned by search_job_openings. A posting within the last five days is new; missing dates are unknown.",
 };
 
 function toGroqParameters(schema) {
@@ -148,6 +158,12 @@ async function executeTool(name, args, context = {}) {
     }
     if (name === "propose_outreach_approval") {
       return await handlers.propose_outreach_approval(parsedArgs.recommendation_id);
+    }
+    if (name === "search_job_openings") {
+      return await handlers.search_job_openings(parsedArgs.keywords, parsedArgs.location, parsedArgs.limit);
+    }
+    if (name === "verify_new_job_posting") {
+      return await handlers.verify_new_job_posting(parsedArgs.job_id);
     }
     if (name === "search_candidates") {
       return await handlers.search_candidates(

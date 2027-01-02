@@ -1,5 +1,6 @@
 const { pool } = require("../db/supabase");
 const { evaluationSchema } = require("./schema");
+const jobSearch = require("./jobSearch");
 
 function validId(value, name) {
   if (!Number.isSafeInteger(value) || value < 1) {
@@ -297,6 +298,14 @@ async function save_recommendation(candidate_id, job_id, evaluation) {
   }
 }
 
+async function search_job_openings(keywords, location, limit = 5) {
+  return jobSearch.searchJobOpenings({ keywords, location, limit });
+}
+
+async function verify_new_job_posting(job_id) {
+  return jobSearch.verifyNewJobPosting(job_id);
+}
+
 module.exports = {
   read_candidate_profile,
   get_job_requirements,
@@ -309,5 +318,7 @@ module.exports = {
   propose_status_change,
   propose_outreach_approval,
   save_recommendation,
+  search_job_openings,
+  verify_new_job_posting,
   scoreSkills,
 };
